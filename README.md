@@ -1,442 +1,209 @@
--- Roube um Ovo (Steal An Egg): ESP dos ovos + auto roubar + volta pra base.
--- Executar de novo fecha o script.
--- Não vi a estrutura interna do jogo: ele acha os ovos pelo prompt "Steal" (E Steal).
--- Se não achar nada, aperte "Listar prompts" e olhe o console.
 
-local cloneref = cloneref or function(x) return x end
-local Players = cloneref(game:GetService("Players"))
-local RunService = cloneref(game:GetService("RunService"))
-local TweenService = cloneref(game:GetService("TweenService"))
-local lp = Players.LocalPlayer
+--==================================================
+-- xX_Xx HUB VIP | ROUBE UM OVO
+-- Interface própria - Roblox Mobile
+--==================================================
 
--- ===== AJUSTES =====
-local VELOCIDADE = 60                  -- studs/s indo pro ovo e voltando. mais alto = mais risco
-local PALAVRAS = { "steal", "roub" }   -- texto do prompt que marca um ovo roubável
-local IGNORAR_FALHA = 8                -- segundos sem tentar de novo um ovo que falhou
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
--- executar de novo desliga a versão anterior
-if getgenv().MilkEggCleanup then pcall(getgenv().MilkEggCleanup) end
-getgenv().MilkEggGen = (getgenv().MilkEggGen or 0) + 1
-local GERACAO = getgenv().MilkEggGen
-local function vivo()
-	return getgenv().MilkEggGen == GERACAO
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "xX_Xx_Hub"
+GUI.ResetOnSpawn = false
+GUI.Parent = playerGui
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 520, 0, 330)
+Main.Position = UDim2.new(0.5, -260, 0.5, -165)
+Main.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+Main.BorderSizePixel = 0
+Main.Parent = GUI
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+
+-- PAPEL DE PAREDE
+local Wallpaper = Instance.new("ImageLabel")
+Wallpaper.Size = UDim2.new(1, 0, 1, 0)
+Wallpaper.BackgroundTransparency = 1
+Wallpaper.Image = "rbxassetid://116269572976664"
+Wallpaper.ImageTransparency = 0.35
+Wallpaper.ScaleType = Enum.ScaleType.Crop
+Wallpaper.Parent = Main
+
+local Overlay = Instance.new("Frame")
+Overlay.Size = UDim2.new(1, 0, 1, 0)
+Overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Overlay.BackgroundTransparency = 0.3
+Overlay.Parent = Wallpaper
+
+-- TITULO
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 42)
+Title.BackgroundTransparency = 1
+Title.Text = "xX_Xx HUB VIP"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextSize = 23
+Title.Font = Enum.Font.GothamBold
+Title.Parent = Main
+
+-- ABAS NA DIREITA
+local Tabs = Instance.new("Frame")
+Tabs.Size = UDim2.new(0, 125, 1, -55)
+Tabs.Position = UDim2.new(1, -130, 0, 48)
+Tabs.BackgroundTransparency = 1
+Tabs.Parent = Main
+
+local TabLayout = Instance.new("UIListLayout")
+TabLayout.Padding = UDim.new(0, 5)
+TabLayout.Parent = Tabs
+
+-- CONTEÚDO CENTRAL
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -145, 1, -55)
+Content.Position = UDim2.new(0, 10, 0, 48)
+Content.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Content.BackgroundTransparency = 0.2
+Content.Parent = Main
+
+local function makeButton(name, callback)
+    local Button = Instance.new("TextButton")
+    Button.Size = UDim2.new(1, -15, 0, 38)
+    Button.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    Button.TextColor3 = Color3.new(1, 1, 1)
+    Button.Text = name .. " : OFF"
+    Button.Font = Enum.Font.GothamBold
+    Button.TextSize = 13
+    Button.Parent = Content
+
+    Instance.new("UICorner", Button).CornerRadius =
+        UDim.new(0, 7)
+
+    local enabled = false
+
+    Button.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        Button.Text = name .. (enabled and " : ON" or " : OFF")
+        Button.BackgroundColor3 = enabled
+            and Color3.fromRGB(30, 120, 65)
+            or Color3.fromRGB(35, 35, 35)
+
+        if callback then
+            callback(enabled)
+        end
+    end)
 end
 
-local estado = { esp = false, auto = false, base = nil }
-local conexoes = {}
-local destaques = {}   -- [parte] = { hl, gui, lbl }
-local falhas = {}      -- [prompt] = os.clock() até quando ignorar
-local prompts = {}     -- set de todos os ProximityPrompt do mapa
-
--- ===== básicos =====
-local function getRoot()
-	local char = lp.Character
-	return char and char:FindFirstChild("HumanoidRootPart")
+local function clearContent()
+    for _, v in pairs(Content:GetChildren()) do
+        if v:IsA("TextButton") then
+            v:Destroy()
+        end
+    end
 end
 
-local function estaVivo()
-	local char = lp.Character
-	local h = char and char:FindFirstChildOfClass("Humanoid")
-	return h ~= nil and h.Health > 0
+local function createTab(name, buttons)
+    local Tab = Instance.new("TextButton")
+    Tab.Size = UDim2.new(1, 0, 0, 36)
+    Tab.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    Tab.TextColor3 = Color3.new(1, 1, 1)
+    Tab.Text = name
+    Tab.Font = Enum.Font.GothamBold
+    Tab.TextSize = 12
+    Tab.Parent = Tabs
+
+    Instance.new("UICorner", Tab).CornerRadius =
+        UDim.new(0, 7)
+
+    Tab.MouseButton1Click:Connect(function()
+        clearContent()
+
+        for _, item in ipairs(buttons) do
+            makeButton(item)
+        end
+
+        local layout = Instance.new("UIListLayout")
+        layout.Padding = UDim.new(0, 7)
+        layout.Parent = Content
+    end)
 end
 
-local function fmt(n)
-	local s = tostring(math.floor(n))
-	s = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return (s:gsub("^,", ""))
-end
+createTab("🥚 Ovos", {
+    "Roubar melhor ovo",
+    "Detectar animais",
+    "Roubo automático"
+})
 
--- ===== achar ovos pelos prompts =====
-local function registrar(d)
-	if d:IsA("ProximityPrompt") then prompts[d] = true end
-end
-for _, d in ipairs(workspace:GetDescendants()) do registrar(d) end
-table.insert(conexoes, workspace.DescendantAdded:Connect(registrar))
-table.insert(conexoes, workspace.DescendantRemoving:Connect(function(d) prompts[d] = nil end))
+createTab("🐔 Galinha", {
+    "Auto evento galinha",
+    "Auto Farm"
+})
 
-local function ehPromptDeRoubo(p)
-	if not p.Enabled then return false end
-	local texto = (p.ActionText .. " " .. p.ObjectText):lower()
-	for _, palavra in ipairs(PALAVRAS) do
-		if texto:find(palavra, 1, true) then return true end
-	end
-	return false
-end
+createTab("⚡ Movimento", {
+    "Velocidade extrema",
+    "Retornar à base"
+})
 
-local function parteDoPrompt(p)
-	local a = p.Parent
-	if a and a:IsA("BasePart") then return a end
-	if a and a:IsA("Attachment") and a.Parent and a.Parent:IsA("BasePart") then return a.Parent end
-	local m = p:FindFirstAncestorWhichIsA("Model")
-	return m and (m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true))
-end
+createTab("🛡️ Proteção", {
+    "Invisibilidade",
+    "Detector de jogadores",
+    "Defesa automática"
+})
 
--- tamanho do ovo: atributo do modelo ou texto "123 kg" em algum label dele
-local function pesoDoOvo(raiz)
-	if not raiz then return 0 end
-	for _, nome in ipairs({ "Weight", "Size", "Peso", "Kg" }) do
-		local v = raiz:GetAttribute(nome)
-		if type(v) == "number" then return v end
-	end
-	local maior, vistos = 0, 0
-	for _, d in ipairs(raiz:GetDescendants()) do
-		vistos += 1
-		if vistos > 200 then break end
-		if d:IsA("TextLabel") then
-			local n = d.Text:match("([%d%.,]+)%s*[kK][gG]")
-			if n then
-				local v = tonumber((n:gsub(",", "")))
-				if v and v > maior then maior = v end
-			end
-		end
-	end
-	return maior
-end
+createTab("⚙️ Configurações", {
+    "Fechar painel"
+})
 
-local function listarOvos()
-	local root = getRoot()
-	local lista = {}
-	for p in pairs(prompts) do
-		if p.Parent and ehPromptDeRoubo(p) then
-			local parte = parteDoPrompt(p)
-			if parte then
-				table.insert(lista, {
-					prompt = p,
-					parte = parte,
-					peso = pesoDoOvo(p:FindFirstAncestorWhichIsA("Model")),
-					dist = root and (parte.Position - root.Position).Magnitude or math.huge,
-				})
-			end
-		end
-	end
-	return lista
-end
+-- ARRASTAR JANELA
+local dragging = false
+local dragStart, startPos
 
--- ===== interface =====
-local gui = Instance.new("ScreenGui")
-gui.Name = "MilkEggGui"
-gui.ResetOnSpawn = false
-gui.DisplayOrder = 60
-gui.Parent = lp:WaitForChild("PlayerGui")
+Title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = Main.Position
 
-local quadro = Instance.new("Frame", gui)
-quadro.Size = UDim2.fromOffset(190, 270)
-quadro.Position = UDim2.new(0, 12, 0.25, 0)
-quadro.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-quadro.BorderSizePixel = 0
-quadro.Active = true
-quadro.Draggable = true
-Instance.new("UICorner", quadro).CornerRadius = UDim.new(0, 10)
-local borda = Instance.new("UIStroke", quadro)
-borda.Color = Color3.fromRGB(255, 0, 0)
-borda.Thickness = 2
-
-local titulo = Instance.new("TextLabel", quadro)
-titulo.Size = UDim2.new(1, 0, 0, 28)
-titulo.BackgroundTransparency = 1
-titulo.Text = "🥚 Roube um Ovo"
-titulo.Font = Enum.Font.Code
-titulo.TextSize = 14
-titulo.TextColor3 = Color3.fromRGB(255, 0, 0)
-
-local status = Instance.new("TextLabel", quadro)
-status.Size = UDim2.new(1, -12, 0, 26)
-status.Position = UDim2.new(0, 6, 0, 238)
-status.BackgroundTransparency = 1
-status.Text = "pronto"
-status.Font = Enum.Font.Code
-status.TextSize = 11
-status.TextColor3 = Color3.fromRGB(200, 200, 200)
-status.TextWrapped = true
-
-local function dizer(texto)
-	status.Text = texto
-end
-
-local function botao(texto, y)
-	local b = Instance.new("TextButton", quadro)
-	b.Size = UDim2.new(1, -16, 0, 28)
-	b.Position = UDim2.new(0, 8, 0, y)
-	b.Text = texto
-	b.Font = Enum.Font.Code
-	b.TextSize = 11
-	b.TextColor3 = Color3.fromRGB(255, 200, 200)
-	b.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-	b.BorderSizePixel = 0
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-	return b
-end
-
-local function visual(b, base, ligado)
-	b.Text = base .. (ligado and ": ON" or ": OFF")
-	b.BackgroundColor3 = ligado and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-end
-
-local espBtn = botao("ESP Ovos: OFF", 32)
-local autoBtn = botao("Auto Roubar: OFF", 66)
-local marcarBtn = botao("Marcar base (aqui)", 100)
-local tpBaseBtn = botao("TP até a base", 134)
-local listarBtn = botao("Listar prompts (console)", 168)
-local fecharBtn = botao("Fechar", 202)
-fecharBtn.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
-
--- ===== ESP =====
-local function limparEsp()
-	for parte, d in pairs(destaques) do
-		pcall(function()
-			d.hl:Destroy()
-			d.gui:Destroy()
-		end)
-		destaques[parte] = nil
-	end
-end
-
-local function atualizarEsp()
-	if not estado.esp then
-		limparEsp()
-		return
-	end
-	local vistos = {}
-	for _, ovo in ipairs(listarOvos()) do
-		vistos[ovo.parte] = true
-		local d = destaques[ovo.parte]
-		if not d then
-			local hl = Instance.new("Highlight")
-			hl.FillColor = Color3.fromRGB(255, 220, 0)
-			hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-			hl.FillTransparency = 0.5
-			hl.OutlineTransparency = 0
-			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-			hl.Adornee = ovo.parte
-			hl.Parent = ovo.parte
-
-			local bb = Instance.new("BillboardGui")
-			bb.Size = UDim2.fromOffset(170, 36)
-			bb.StudsOffset = Vector3.new(0, 3, 0)
-			bb.AlwaysOnTop = true
-			bb.Adornee = ovo.parte
-			local lbl = Instance.new("TextLabel", bb)
-			lbl.Size = UDim2.fromScale(1, 1)
-			lbl.BackgroundTransparency = 1
-			lbl.TextColor3 = Color3.fromRGB(255, 255, 0)
-			lbl.TextStrokeTransparency = 0
-			lbl.Font = Enum.Font.GothamBold
-			lbl.TextSize = 13
-			bb.Parent = ovo.parte
-
-			d = { hl = hl, gui = bb, lbl = lbl }
-			destaques[ovo.parte] = d
-		end
-		local peso = ovo.peso > 0 and (fmt(ovo.peso) .. " kg | ") or ""
-		d.lbl.Text = "🥚 " .. peso .. math.floor(ovo.dist) .. " studs"
-	end
-	for parte, d in pairs(destaques) do
-		if not vistos[parte] then
-			pcall(function()
-				d.hl:Destroy()
-				d.gui:Destroy()
-			end)
-			destaques[parte] = nil
-		end
-	end
-end
-
--- ===== movimento (tween, sem colisão) =====
-table.insert(conexoes, RunService.Stepped:Connect(function()
-	if not estado.auto then return end
-	local char = lp.Character
-	if not char then return end
-	for _, part in ipairs(char:GetDescendants()) do
-		if part:IsA("BasePart") then part.CanCollide = false end
-	end
-end))
-
-local function irPara(destino)
-	local root = getRoot()
-	if not root then return false end
-	local dist = (destino - root.Position).Magnitude
-	local tween = TweenService:Create(
-		root,
-		TweenInfo.new(math.max(dist / VELOCIDADE, 0.05), Enum.EasingStyle.Linear),
-		{ CFrame = CFrame.new(destino) }
-	)
-	tween:Play()
-	local inicio = os.clock()
-	while tween.PlaybackState == Enum.PlaybackState.Playing
-		and vivo() and estado.auto and estaVivo()
-		and os.clock() - inicio < 25 do
-		task.wait()
-	end
-	tween:Cancel()
-	return vivo() and estado.auto and estaVivo()
-end
-
--- ===== roubar =====
-local function acionar(p)
-	pcall(function()
-		p.HoldDuration = 0
-		p.RequiresLineOfSight = false
-	end)
-	if fireproximityprompt then
-		for _ = 1, 3 do
-			if not p.Parent or not p.Enabled then break end
-			pcall(fireproximityprompt, p)
-			task.wait(0.15)
-		end
-		return true
-	end
-	-- sem fireproximityprompt: segura o botão do prompt
-	local ok = pcall(function()
-		p:InputHoldBegin()
-		task.wait(p.HoldDuration + 0.15)
-		p:InputHoldEnd()
-	end)
-	return ok
-end
-
-local function roubarUm()
-	local ovos = listarOvos()
-	table.sort(ovos, function(a, b)
-		if a.peso ~= b.peso then return a.peso > b.peso end -- o maior primeiro
-		return a.dist < b.dist                              -- empate: o mais perto
-	end)
-
-	for _, ovo in ipairs(ovos) do
-		if (falhas[ovo.prompt] or 0) < os.clock() and ovo.prompt.Parent then
-			dizer("indo no ovo (" .. (ovo.peso > 0 and fmt(ovo.peso) .. " kg" or "?") .. ")")
-			if not irPara(ovo.parte.Position + Vector3.new(0, 3, 0)) then return end
-
-			dizer("roubando...")
-			local ok = acionar(ovo.prompt)
-			task.wait(0.3)
-			if not ok then
-				dizer("sem como acionar o prompt")
-				falhas[ovo.prompt] = os.clock() + IGNORAR_FALHA
-				return
-			end
-			-- o prompt some (ou desliga) quando o roubo funciona
-			if ovo.prompt.Parent and ovo.prompt.Enabled then
-				falhas[ovo.prompt] = os.clock() + IGNORAR_FALHA
-			end
-
-			if estado.base then
-				dizer("voltando pra base")
-				irPara(estado.base + Vector3.new(0, 3, 0))
-				task.wait(1) -- o roubo só conta dentro da base
-			end
-			dizer("pronto")
-			return
-		end
-	end
-	dizer("nenhum ovo roubável")
-	task.wait(1)
-end
-
--- ===== botões =====
-espBtn.MouseButton1Click:Connect(function()
-	estado.esp = not estado.esp
-	visual(espBtn, "ESP Ovos", estado.esp)
-	atualizarEsp()
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
 end)
 
-local function pararAuto()
-	estado.auto = false
-	visual(autoBtn, "Auto Roubar", false)
-	local char = lp.Character
-	if char then
-		for _, part in ipairs(char:GetChildren()) do
-			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-				part.CanCollide = true
-			end
-		end
-	end
-end
-
-autoBtn.MouseButton1Click:Connect(function()
-	if estado.auto then
-		pararAuto()
-		dizer("parado")
-		return
-	end
-	if not estado.base then
-		dizer("marque a base primeiro")
-		return
-	end
-	estado.auto = true
-	visual(autoBtn, "Auto Roubar", true)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
 end)
 
-marcarBtn.MouseButton1Click:Connect(function()
-	local root = getRoot()
-	if root then
-		estado.base = root.Position
-		dizer("base marcada")
-	end
+-- BOTÃO FLUTUANTE
+local Float = Instance.new("ImageButton")
+Float.Size = UDim2.new(0, 55, 0, 55)
+Float.Position = UDim2.new(0, 20, 0.5, 0)
+Float.Image = "rbxassetid://116269572976664"
+Float.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+Float.Parent = GUI
+
+Instance.new("UICorner", Float).CornerRadius =
+    UDim.new(1, 0)
+
+Float.MouseButton1Click:Connect(function()
+    Main.Visible = not Main.Visible
 end)
 
-tpBaseBtn.MouseButton1Click:Connect(function()
-	local root = getRoot()
-	if root and estado.base then
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.CFrame = CFrame.new(estado.base + Vector3.new(0, 3, 0))
-	else
-		dizer("sem base marcada")
-	end
-end)
-
-listarBtn.MouseButton1Click:Connect(function()
-	local contagem = {}
-	for p in pairs(prompts) do
-		local chave = string.format("[%s] [%s]", p.ActionText, p.ObjectText)
-		contagem[chave] = (contagem[chave] or 0) + 1
-	end
-	print("[Milk] ProximityPrompts no mapa:")
-	for chave, n in pairs(contagem) do
-		print(string.format("  %dx %s", n, chave))
-	end
-	print("[Milk] ovos roubáveis agora: " .. #listarOvos())
-	dizer("lista no console")
-end)
-
-local function fechar()
-	getgenv().MilkEggGen = (getgenv().MilkEggGen or 0) + 1
-	estado.esp = false
-	pararAuto()
-	limparEsp()
-	for _, c in ipairs(conexoes) do
-		pcall(function() c:Disconnect() end)
-	end
-	table.clear(conexoes)
-	pcall(function() gui:Destroy() end)
-end
-getgenv().MilkEggCleanup = fechar
-fecharBtn.MouseButton1Click:Connect(fechar)
-
--- ===== loops =====
-task.spawn(function()
-	while vivo() do
-		task.wait(1)
-		pcall(atualizarEsp)
-	end
-end)
-
-task.spawn(function()
-	while vivo() do
-		task.wait(0.3)
-		if estado.auto and estaVivo() and getRoot() then
-			pcall(roubarUm)
-		end
-	end
-end)
-
--- base automática: onde você está ao executar (use "Marcar base" se não estava nela)
-do
-	local root = getRoot()
-	if root then estado.base = root.Position end
-end
-
-task.delay(4, function()
-	if vivo() and #listarOvos() == 0 then
-		warn("[Milk] nenhum ovo roubável achado. Aperte 'Listar prompts' e veja o console.")
-	end
-end)
+print("[xX_Xx Hub] Interface carregada!")
